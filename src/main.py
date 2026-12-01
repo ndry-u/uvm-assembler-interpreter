@@ -7,6 +7,7 @@ import sys
 
 from src.codegen import format_bytes_hex, generate_binary
 from src.parser import ParseError, parse_program
+from src.interpreter import ExecutionError, UVM
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -19,6 +20,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--test-mode", action="store_true", help="Режим тестирования"
     )
+    parser.add_argument(
+        "--run", action="store_true", help="Запустить интерпретатор"
+    )
+    parser.add_argument("--dump", help="Путь к CSV файлу для дампа памяти")
+    parser.add_argument("--start", type=int, default=0, help="Начало дампа")
+    parser.add_argument("--end", type=int, default=10, help="Конец дампа")
     return parser
 
 
@@ -51,6 +58,19 @@ def main(argv: list[str] | None = None) -> int:
             )
         print(f"\nРазмер бинарного файла: {len(binary_data)} байт")
         print(f"Байтовый код: {format_bytes_hex(binary_data)}")
+
+    if args.run:
+        print("\n[Запуск интерпретатора]")
+        vm = UVM()
+        try:
+            vm.execute(binary_data)
+            print("Программа успешно выполнена.")
+            if args.dump:
+                vm.dump_memory(args.dump, args.start, args.end)
+                print(f"Дамп памяти сохранен в {args.dump}")
+        except ExecutionError as error:
+            print(f"Ошибка выполнения: {error}", file=sys.stderr)
+            return 1
 
     return 0
 
