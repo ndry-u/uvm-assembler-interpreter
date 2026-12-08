@@ -1,4 +1,4 @@
-"""Ассемблер УВМ (Этап 2)."""
+"""Ассемблер и интерпретатор УВМ."""
 
 from __future__ import annotations
 
@@ -6,13 +6,14 @@ import argparse
 import sys
 
 from src.codegen import format_bytes_hex, generate_binary
-from src.parser import ParseError, parse_program
 from src.interpreter import ExecutionError, UVM
+from src.parser import ParseError, parse_program
 
 
 def build_parser() -> argparse.ArgumentParser:
     """Создаёт argparse-парсер."""
-    parser = argparse.ArgumentParser(description="Ассемблер УВМ")
+    parser = argparse.ArgumentParser(
+        description="УВМ: Ассемблер и Интерпретатор")
     parser.add_argument("--input", required=True, help="Путь к файлу .asm")
     parser.add_argument(
         "--output", required=True, help="Путь к бинарному файлу"
@@ -29,9 +30,26 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _run_interpreter(binary_data: bytes, args) -> int:
+    """Запускает интерпретатор и сохраняет дамп."""
+    print("\n[Запуск интерпретатора]")
+    vm = UVM()
+    try:
+        vm.execute(binary_data)
+        print("Программа успешно выполнена.")
+        if args.dump:
+            vm.dump_memory(args.dump, args.start, args.end)
+            print(f"Дамп памяти сохранен в {args.dump}")
+    except ExecutionError as error:
+        print(f"Ошибка выполнения: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Точка входа."""
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
 
     try:
         with open(args.input, "r", encoding="utf-8") as f:
@@ -60,17 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Байтовый код: {format_bytes_hex(binary_data)}")
 
     if args.run:
-        print("\n[Запуск интерпретатора]")
-        vm = UVM()
-        try:
-            vm.execute(binary_data)
-            print("Программа успешно выполнена.")
-            if args.dump:
-                vm.dump_memory(args.dump, args.start, args.end)
-                print(f"Дамп памяти сохранен в {args.dump}")
-        except ExecutionError as error:
-            print(f"Ошибка выполнения: {error}", file=sys.stderr)
-            return 1
+        return _run_interpreter(binary_data, args)
 
     return 0
 
